@@ -19,6 +19,18 @@ const FormDataSchema = new mongoose.Schema({
             village: { type: String, default: "" },
             villageCustom: { type: String, default: "" },
             pincode: { type: String, default: "" },
+            adhyaksh: {
+                district: {
+                    name: { type: String, default: "" },
+                    mobile: { type: String, default: "" },
+                    alternateMobile: { type: String, default: "" },
+                },
+                taluka: {
+                    name: { type: String, default: "" },
+                    mobile: { type: String, default: "" },
+                    alternateMobile: { type: String, default: "" },
+                },
+            },
         },
         otpVerified: Boolean,
     },

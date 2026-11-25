@@ -12,7 +12,8 @@ import { Spinner, OtpVerifyLoader } from "../shared/Spinner";
 import { districts, getTalukas } from "../../constants/maharashtraData";
 import { districtMr, talukaMr } from "../../constants/maharashtraDataMr";
 import { override } from "../../constants/placeRename";
-import { TriangleAlert, Pencil } from "lucide-react";
+import { TriangleAlert, Pencil, Phone } from "lucide-react";
+import { getAdhyakshContacts } from "../../services/api";
 
 const MONTHS_EN = [
   "January", "February", "March", "April", "May", "June",
@@ -82,6 +83,32 @@ const makeRules = (t) => ({
   },
 });
 
+function AdhyakshContact({ label, contact }) {
+  if (!contact?.name) return null;
+  const numbers = [contact.mobile, contact.alternateMobile].filter(Boolean);
+  const telHref = (value) => `tel:+91${String(value).replace(/\D/g, "")}`;
+
+  return (
+    <div style={{ minWidth: 190 }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: C.orange, textTransform: "uppercase", letterSpacing: 0.5 }}>
+        {label}
+      </div>
+      <div style={{ fontWeight: 700, color: C.maroon, marginTop: 3 }}>{contact.name}</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px", marginTop: 2 }}>
+        {numbers.map((number) => (
+          <a
+            key={number}
+            href={telHref(number)}
+            style={{ display: "inline-flex", alignItems: "center", gap: 4, color: C.navy, fontSize: 13, textDecoration: "none" }}
+          >
+            <Phone size={12} /> {number}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Section1({ data, dispatch, registerNext, onNext }) {
   const { t, lang } = useLang();
   const { user } = useAuth();
@@ -126,6 +153,44 @@ function Section1({ data, dispatch, registerNext, onNext }) {
   // address field shortcut
   const uAddr = (field, val) =>
     u({ address: { ...data.address, [field]: val } });
+
+  useEffect(() => {
+    const district = data.address?.dist || "";
+    const taluka = data.address?.taluka || "";
+    if (!district) {
+      if (data.address?.adhyaksh) u({ address: { ...data.address, adhyaksh: null } });
+      return;
+    }
+
+    let alive = true;
+    getAdhyakshContacts(district, taluka)
+      .then((res) => {
+        if (!alive || !res?.success) return;
+        const toSnapshot = (contact) =>
+          contact?.name
+            ? {
+                name: contact.name,
+                mobile: contact.mobile || "",
+                alternateMobile: contact.alternateMobile || "",
+              }
+            : null;
+        const snapshot = {
+          district: toSnapshot(res.districtAdhyaksh),
+          taluka: toSnapshot(res.talukaAdhyaksh),
+        };
+        u({
+          address: {
+            ...data.address,
+            adhyaksh: snapshot.district || snapshot.taluka ? snapshot : null,
+          },
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      alive = false;
+    };
+  }, [data.address?.dist, data.address?.taluka]);
 
   const { errors, validateField, validateAll, clearError } = useValidation(
     makeRules(t),
@@ -597,7 +662,7 @@ function Section1({ data, dispatch, registerNext, onNext }) {
                 placeholder={t("s1_dist_ph")}
                 options={districts.map((d) => ({ value: d, label: disp("district", districtMr, d) }))}
                 onChange={(e) => {
-                  u({ address: { ...data.address, dist: e.target.value, taluka: "", village: "", villageCustom: "", pincode: "" } });
+                  u({ address: { ...data.address, dist: e.target.value, taluka: "", village: "", villageCustom: "", pincode: "", adhyaksh: null } });
                   clearError("address.dist");
                   clearError("address.taluka");
                   clearError("address.village");
@@ -618,7 +683,7 @@ function Section1({ data, dispatch, registerNext, onNext }) {
                 }))}
                 disabled={!data.address?.dist}
                 onChange={(e) => {
-                  u({ address: { ...data.address, taluka: e.target.value, village: "", villageCustom: "", pincode: "" } });
+                  u({ address: { ...data.address, taluka: e.target.value, village: "", villageCustom: "", pincode: "", adhyaksh: null } });
                   clearError("address.taluka");
                   clearError("address.village");
                 }}
@@ -724,6 +789,30 @@ function Section1({ data, dispatch, registerNext, onNext }) {
             </div>
 
           </div>
+
+          {(data.address?.adhyaksh?.district || data.address?.adhyaksh?.taluka) && (
+            <div
+              style={{
+                marginTop: 14,
+                padding: "12px 16px",
+                background: "#FFF8F0",
+                border: `1px solid ${C.orange}55`,
+                borderRadius: 12,
+                display: "flex",
+                gap: 28,
+                flexWrap: "wrap",
+              }}
+            >
+              <AdhyakshContact
+                label={t("s1_district_adhyaksh")}
+                contact={data.address.adhyaksh.district}
+              />
+              <AdhyakshContact
+                label={t("s1_taluka_adhyaksh")}
+                contact={data.address.adhyaksh.taluka}
+              />
+            </div>
+          )}
         </div>
       </div>
     </div>

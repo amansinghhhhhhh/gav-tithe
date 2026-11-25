@@ -9,6 +9,7 @@ import EditRequests from "./pages/EditRequests";
 import Reports from "./pages/Reports";
 import EntrepreneurHeatmap from "./pages/EntrepreneurHeatmap";
 import DRPLibraries from "./pages/DRPLibraries";
+import AdhyakshContacts from "./pages/AdhyakshContacts";
 import SevaFirstList from "./pages/SevaFirstList";
 import SevaFirstDetail from "./pages/SevaFirstDetail";
 import C from "./constants/colors";
@@ -106,6 +107,14 @@ function AppRoutes() {
         element={
           <ProtectedLayout>
             <DRPLibraries />
+          </ProtectedLayout>
+        }
+      />
+      <Route
+        path="/adhyaksh"
+        element={
+          <ProtectedLayout>
+            <AdhyakshContacts />
           </ProtectedLayout>
         }
       />

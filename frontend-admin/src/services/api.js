@@ -1,7 +1,7 @@
 const BASE = import.meta.env.VITE_API_BASE ||
   (window.location.hostname === "localhost" || window.location.hostname === "192.168.29.4"
     ? "http://localhost:5000/api"
-    : "https://gav-tithe-production.up.railway.app/api");
+    : "/api");
 
 export const getToken = () => localStorage.getItem("admin_token");
 export const setToken = (t) => localStorage.setItem("admin_token", t);
@@ -128,6 +128,47 @@ export const deleteDRPLibrary = async (id) =>
     apiFetch(`${BASE}/drp/admin/${id}`, {
         method: "DELETE",
         headers: authHeaders(),
+    });
+
+export const getAdhyakshContacts = async (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.level) query.set("level", params.level);
+    if (params.status) query.set("status", params.status);
+    if (params.search) query.set("search", params.search);
+    const qs = query.toString();
+    return apiFetch(`${BASE}/adhyaksh/admin/all${qs ? "?" + qs : ""}`, {
+        headers: authHeaders(),
+    });
+};
+
+export const getAdhyakshOptions = async () =>
+    apiFetch(`${BASE}/adhyaksh/options`);
+
+export const createAdhyakshContact = async (data) =>
+    apiFetch(`${BASE}/adhyaksh/admin`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify(data),
+    });
+
+export const updateAdhyakshContact = async (id, data) =>
+    apiFetch(`${BASE}/adhyaksh/admin/${id}`, {
+        method: "PUT",
+        headers: authHeaders(),
+        body: JSON.stringify(data),
+    });
+
+export const deleteAdhyakshContact = async (id) =>
+    apiFetch(`${BASE}/adhyaksh/admin/${id}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+    });
+
+export const importAdhyakshContacts = async (rows, dryRun = false) =>
+    apiFetch(`${BASE}/adhyaksh/admin/import`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ rows, dryRun }),
     });
 
 // ── Seva First Innovation Challenge ────────────────────────────────────────

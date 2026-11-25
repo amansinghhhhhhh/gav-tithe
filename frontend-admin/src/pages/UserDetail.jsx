@@ -110,6 +110,12 @@ export default function UserDetail() {
 
   const addr = s1.address || {};
   const addressDisplay = typeof addr === "string" ? addr : null;
+  const adhyaksh = addr.adhyaksh || {};
+  const adhyakshText = (contact) => {
+    if (!contact?.name) return "";
+    const numbers = [contact.mobile, contact.alternateMobile].filter(Boolean);
+    return numbers.length ? `${contact.name} - ${numbers.join(" / ")}` : contact.name;
+  };
 
   const displayName = s1.fullName || user.name || "User Detail";
   const badge = STATUS_BADGE[form?.status] || STATUS_BADGE.not_started;
@@ -256,6 +262,12 @@ export default function UserDetail() {
                 <Row label="Village" value={addr.village === "__other__" ? (addr.villageCustom || "Other") : addr.village} />
                 <Row label="Pincode" value={addr.pincode} />
               </>
+            )}
+            {adhyakshText(adhyaksh.district) && (
+              <Row label="District Adhyaksh" value={adhyakshText(adhyaksh.district)} />
+            )}
+            {adhyakshText(adhyaksh.taluka) && (
+              <Row label="Taluka Adhyaksh" value={adhyakshText(adhyaksh.taluka)} />
             )}
           </Card>
 

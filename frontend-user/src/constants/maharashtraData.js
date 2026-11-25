@@ -4,6 +4,7 @@ const maharashtraData = {
   "Ahmednagar": [
     "Ahmadnagar",
     "Akola",
+    "Akole",
     "Jamkhed",
     "Karjat",
     "Kopargaon",
@@ -204,7 +205,10 @@ const maharashtraData = {
     "Mumbai"
   ],
   "Mumbai Suburban": [
+    "Andheri",
     "Area not under any Sub-district",
+    "Borivali",
+    "Kurla",
     "Mumbai Suburban"
   ],
   "Nagpur": [

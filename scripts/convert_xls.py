@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 XLS = ROOT / "frontend-user" / "src" / "assets" / "data.xls"
 OUT_DIST = ROOT / "frontend-user" / "src" / "constants" / "maharashtraData.js"
 OUT_VILL = ROOT / "frontend-user" / "src" / "constants" / "maharashtraVillages.js"
+OUT_BACKEND_LOC = ROOT / "backend" / "constants" / "maharashtraLocations.json"
 
 DISTRICT_RENAME = {
     "Ahmadnagar": "Ahmednagar",
@@ -20,6 +21,11 @@ DISTRICT_RENAME = {
     "Gondiya": "Gondia",
     "Mumbai": "Mumbai City",
     "Raigarh": "Raigad",
+}
+
+EXTRA_TALUKAS = {
+    "Ahmednagar": ["Akole"],
+    "Mumbai Suburban": ["Andheri", "Borivali", "Kurla"],
 }
 
 
@@ -57,6 +63,11 @@ def main() -> int:
         talukas_by_dist[d].add(t)
         villages_by[d][t].add(v)
 
+    for d, extra_talukas in EXTRA_TALUKAS.items():
+        talukas_by_dist[d].update(extra_talukas)
+        for t in extra_talukas:
+            villages_by[d][t]
+
     districts = sorted(talukas_by_dist.keys())
     data = {d: sorted(talukas_by_dist[d]) for d in districts}
     villages = {
@@ -88,11 +99,23 @@ def main() -> int:
     )
     OUT_VILL.write_text(vill_js, encoding="utf-8")
 
+    OUT_BACKEND_LOC.parent.mkdir(parents=True, exist_ok=True)
+    OUT_BACKEND_LOC.write_text(
+        json.dumps(
+            {"districts": districts, "talukasByDistrict": data},
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
     n_vill = sum(len(vs) for d in villages for vs in villages[d].values())
     n_tal = sum(len(ts) for ts in data.values())
     print(f"districts={len(districts)} talukas={n_tal} villages={n_vill}")
     print(f"wrote {OUT_DIST.relative_to(ROOT)} ({OUT_DIST.stat().st_size // 1024} KB)")
     print(f"wrote {OUT_VILL.relative_to(ROOT)} ({OUT_VILL.stat().st_size // 1024} KB)")
+    print(f"wrote {OUT_BACKEND_LOC.relative_to(ROOT)}")
 
     current_36 = {
         "Ahmednagar","Akola","Amravati","Aurangabad","Beed","Bhandara","Buldhana",

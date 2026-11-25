@@ -8,7 +8,7 @@ import guicon from "../assets/guicon.svg";
 import dashboard from "../assets/dashboard.svg";
 import userList from "../assets/userList.svg";
 import editRequest from "../assets/editRequest.svg";
-import { Lightbulb, BarChart3, Map, Library, ChevronLeft, LogOut } from "lucide-react";
+import { Lightbulb, BarChart3, Map, Library, ChevronLeft, LogOut, Phone } from "lucide-react";
 const NAV = [
   {
     key: "/dashboard",
@@ -44,6 +44,11 @@ const NAV = [
     key: "/drp-libraries",
     label: "DRP Libraries",
     icon: <Library size={20} />,
+  },
+  {
+    key: "/adhyaksh",
+    label: "Adhyaksh Contacts",
+    icon: <Phone size={20} />,
   },
 ];
 

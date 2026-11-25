@@ -3,7 +3,7 @@ import { compressImageForUpload } from "./imageCompression";
 const BASE = import.meta.env.VITE_API_BASE ||
   (window.location.hostname === "localhost" || window.location.hostname === "192.168.29.4"
     ? "http://localhost:5000/api"
-    : "https://gav-tithe-production.up.railway.app/api");
+    : "/api");
 
 // ── Token helpers ─────────────────────────────────────────────────────────────
 export const getToken = () => localStorage.getItem("gtu_token");
@@ -344,6 +344,13 @@ export const retakeAssessment = async () => {
         method: "POST",
         headers: authHeaders(),
     });
+};
+
+// ── Adhyaksh contacts ──────────────────────────────────────────────────────
+export const getAdhyakshContacts = async (district, taluka = "") => {
+  const query = new URLSearchParams({ district });
+  if (taluka) query.set("taluka", taluka);
+  return apiFetch(`${BASE}/adhyaksh?${query.toString()}`);
 };
 
 // ── DRP Library ────────────────────────────────────────────────────────────
