@@ -8,6 +8,7 @@ import UserDetail from "./pages/UserDetail";
 import EditRequests from "./pages/EditRequests";
 import Reports from "./pages/Reports";
 import EntrepreneurHeatmap from "./pages/EntrepreneurHeatmap";
+import EmbedHeatmapMap from "./pages/EmbedHeatmapMap";
 import DRPLibraries from "./pages/DRPLibraries";
 import AdhyakshContacts from "./pages/AdhyakshContacts";
 import SevaFirstList from "./pages/SevaFirstList";
@@ -55,6 +56,7 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/embed/entrepreneur-heatmap" element={<EntrepreneurHeatmap embedded />} />
+      <Route path="/embed/entrepreneur-heatmap-map" element={<EmbedHeatmapMap />} />
       <Route
         path="/dashboard"
         element={

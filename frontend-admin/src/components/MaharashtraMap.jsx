@@ -120,8 +120,8 @@ function MapPlaceholder({ children, isError, height = "min(900px, 90vh)" }) {
     );
 }
 
-export default function MaharashtraMap({ data = [], loading = false, error = false, selectedDistrict = "", onApplyFilter, embedded = false }) {
-    const mapHeight = embedded ? 620 : "min(900px, 90vh)";
+export default function MaharashtraMap({ data = [], loading = false, error = false, selectedDistrict = "", onApplyFilter, embedded = false, mapHeight }) {
+    const resolvedHeight = mapHeight || (embedded ? 620 : "min(900px, 90vh)");
     const [hoverGeo, setHoverGeo] = useState(null);
     const [panelGeo, setPanelGeo] = useState(null);
 
@@ -190,8 +190,8 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
         });
     };
 
-    if (loading) return <MapPlaceholder height={mapHeight}>Loading map…</MapPlaceholder>;
-    if (error) return <MapPlaceholder isError height={mapHeight}>Failed to load map data.</MapPlaceholder>;
+    if (loading) return <MapPlaceholder height={resolvedHeight}>Loading map…</MapPlaceholder>;
+    if (error) return <MapPlaceholder isError height={resolvedHeight}>Failed to load map data.</MapPlaceholder>;
 
     const panelStats = panelGeo ? statsByGeo.get(panelGeo) || null : null;
     const panelApiName = panelStats?.apiDistricts?.[0] || panelGeo;
@@ -216,7 +216,7 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
                     minZoom={6}
                     maxBounds={MH_BOUNDS}
                     maxBoundsViscosity={1.0}
-                    style={{ height: mapHeight, width: "100%", background: "#fff" }}
+                    style={{ height: resolvedHeight, width: "100%", background: "#fff" }}
                     scrollWheelZoom={false}
                 >
                     <FitBounds />
