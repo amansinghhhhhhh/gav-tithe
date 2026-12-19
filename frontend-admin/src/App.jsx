@@ -54,6 +54,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/embed/entrepreneur-heatmap" element={<EntrepreneurHeatmap embedded />} />
       <Route
         path="/dashboard"
         element={

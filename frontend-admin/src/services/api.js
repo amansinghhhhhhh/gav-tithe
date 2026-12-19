@@ -103,6 +103,9 @@ export const getVillageDetail = async (dist, taluka, village) =>
 export const getEntrepreneurHeatmap = async () =>
     apiFetch(`${BASE}/admin/entrepreneur-heatmap`, { headers: authHeaders() });
 
+export const getPublicEntrepreneurHeatmap = async () =>
+    apiFetch(`${BASE}/public/entrepreneur-heatmap`);
+
 // ── DRP Library ─────────────────────────────────────────────────────────────
 export const getDRPLibraries = async () =>
     apiFetch(`${BASE}/drp/admin/all`, { headers: authHeaders() });

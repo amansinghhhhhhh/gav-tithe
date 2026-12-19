@@ -1,5 +1,5 @@
-import { useEffect, useState, useMemo } from "react";
-import { getEntrepreneurHeatmap } from "../services/api";
+import { useEffect, useState, useMemo, useRef } from "react";
+import { getEntrepreneurHeatmap, getPublicEntrepreneurHeatmap } from "../services/api";
 import MaharashtraMap from "../components/MaharashtraMap";
 import C from "../constants/colors";
 import { override } from "../constants/placeRename";
@@ -20,21 +20,43 @@ const selectStyle = {
     minWidth: 160,
 };
 
-export default function EntrepreneurHeatmap() {
+export default function EntrepreneurHeatmap({ embedded = false }) {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [selDist, setSelDist] = useState("");
     const [selTaluka, setSelTaluka] = useState("");
     const [selVillage, setSelVillage] = useState("");
+    const embedRef = useRef(null);
 
     useEffect(() => {
-        getEntrepreneurHeatmap()
+        const fetcher = embedded ? getPublicEntrepreneurHeatmap : getEntrepreneurHeatmap;
+        setLoading(true);
+        fetcher()
             .then((res) => {
                 if (res.success) setData(res);
             })
             .catch(() => {})
             .finally(() => setLoading(false));
-    }, []);
+    }, [embedded]);
+
+    // Embedded mode: iframe parent ko content height bhejo (auto-resize)
+    useEffect(() => {
+        if (!embedded || loading || !data) return;
+        const el = embedRef.current;
+        if (!el || window.parent === window) return;
+        const send = () => {
+            const height = Math.ceil(el.getBoundingClientRect().height);
+            if (height > 0) window.parent.postMessage({ type: "gu-heatmap-height", height }, "*");
+        };
+        send();
+        const ro = new ResizeObserver(send);
+        ro.observe(el);
+        window.addEventListener("resize", send);
+        return () => {
+            ro.disconnect();
+            window.removeEventListener("resize", send);
+        };
+    }, [embedded, loading, data]);
 
     // Cascade: district → taluka options (with registration count)
     const talukaOptions = useMemo(() => {
@@ -62,17 +84,28 @@ export default function EntrepreneurHeatmap() {
             .sort((a, b) => a.name.localeCompare(b.name));
     }, [selDist, selTaluka, data]);
 
-    // District-wise counts honoring active filters (map ke markers live update)
+    // District-wise counts honoring active filters (aggregated rows se — users array ki zaroorat nahi)
     const filteredByDistrict = useMemo(() => {
-        if (!data?.users) return [];
+        if (!data) return [];
+        let rows;
+        if (selVillage) {
+            rows = (data.byVillage || []).filter(
+                (v) => v.district === selDist && v.taluka === selTaluka && v.village === selVillage
+            );
+        } else if (selTaluka) {
+            rows = (data.byTaluka || []).filter(
+                (t) => t.district === selDist && t.taluka === selTaluka
+            );
+        } else if (selDist) {
+            rows = (data.byDistrict || []).filter((d) => d.district === selDist);
+        } else {
+            rows = data.byDistrict || [];
+        }
         const map = new Map();
-        for (const u of data.users) {
-            if (selDist && u.district !== selDist) continue;
-            if (selTaluka && u.taluka !== selTaluka) continue;
-            if (selVillage && u.village !== selVillage) continue;
-            if (!u.district) continue;
-            const prev = map.get(u.district) || {
-                district: u.district,
+        for (const r of rows) {
+            if (!r.district) continue;
+            const prev = map.get(r.district) || {
+                district: r.district,
                 total: 0,
                 assessed: 0,
                 t1: 0,
@@ -84,17 +117,17 @@ export default function EntrepreneurHeatmap() {
                 medium: 0,
                 low: 0,
             };
-            prev.total++;
-            if (u.assessed && u.track) {
-                prev.assessed++;
-                prev[`t${u.track}`] += 1;
-                if (u.track === 3 || u.track === 4) prev.high++;
-                else if (u.track === 2) prev.medium++;
-                else if (u.track === 1) prev.low++;
-            } else {
-                prev.na++;
-            }
-            map.set(u.district, prev);
+            prev.total += r.total || 0;
+            prev.assessed += r.assessed || 0;
+            prev.t1 += r.t1 || 0;
+            prev.t2 += r.t2 || 0;
+            prev.t3 += r.t3 || 0;
+            prev.t4 += r.t4 || 0;
+            prev.na += r.na || 0;
+            prev.high += r.high || 0;
+            prev.medium += r.medium || 0;
+            prev.low += r.low || 0;
+            map.set(r.district, prev);
         }
         return [...map.values()].sort((a, b) => b.total - a.total);
     }, [data, selDist, selTaluka, selVillage]);
@@ -107,7 +140,14 @@ export default function EntrepreneurHeatmap() {
 
     if (loading) {
         return (
-            <div style={{ padding: "60px 24px", textAlign: "center", color: C.textopa }}>
+            <div
+                style={{
+                    padding: embedded ? "24px 16px" : "60px 24px",
+                    textAlign: "center",
+                    color: C.textopa,
+                    background: embedded ? C.light : "transparent",
+                }}
+            >
                 Loading heatmap...
             </div>
         );
@@ -115,7 +155,14 @@ export default function EntrepreneurHeatmap() {
 
     if (!data) {
         return (
-            <div style={{ padding: "60px 24px", textAlign: "center", color: "#dc2626" }}>
+            <div
+                style={{
+                    padding: embedded ? "24px 16px" : "60px 24px",
+                    textAlign: "center",
+                    color: "#dc2626",
+                    background: embedded ? C.light : "transparent",
+                }}
+            >
                 Failed to load heatmap data.
             </div>
         );
@@ -124,8 +171,26 @@ export default function EntrepreneurHeatmap() {
     const { summary } = data;
 
     return (
-        <div style={{ padding: "28px 24px", maxWidth: 1400, margin: "0 auto" }}>
-            <h2 style={{ color: C.navy, fontWeight: 800, marginBottom: 24, display: "flex", alignItems: "center", gap: 9 }}>
+        <div
+            ref={embedRef}
+            style={{
+                padding: embedded ? "16px 14px" : "28px 24px",
+                maxWidth: 1400,
+                margin: "0 auto",
+                background: embedded ? C.light : "transparent",
+            }}
+        >
+            <h2
+                style={{
+                    color: C.navy,
+                    fontWeight: 800,
+                    marginBottom: embedded ? 16 : 24,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 9,
+                    fontSize: embedded ? 20 : undefined,
+                }}
+            >
                 <MapIcon size={22} /> Entrepreneur Heatmap
             </h2>
 
@@ -229,6 +294,7 @@ export default function EntrepreneurHeatmap() {
             <MaharashtraMap
                 data={filteredByDistrict}
                 selectedDistrict={selDist}
+                embedded={embedded}
                 onApplyFilter={(dist) => {
                     setSelDist(dist);
                     setSelTaluka("");

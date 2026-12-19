@@ -69,6 +69,19 @@ const apiLimiter = rateLimit({
     },
 });
 
+// Public embed API limit (WordPress iframe)
+const publicApiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+        res.status(429).json({
+            message: "Too many requests, please try again later",
+        });
+    },
+});
+
 // Auth routes ke liye strict limit → authRoutes.js ke strictLimiter (20/15 min) dekhta hai
 
 // ── 4. Body Parser ────────────────────────────────────────────────────────────
@@ -86,6 +99,7 @@ app.use("/api/assessment", apiLimiter, require("./routes/assessmentRoutes"));
 app.use("/api/drp", apiLimiter, require("./routes/drpRoutes"));
 app.use("/api/adhyaksh", apiLimiter, require("./routes/adhyakshRoutes"));
 app.use("/api/seva", apiLimiter, require("./routes/sevaRoutes"));
+app.use("/api/public", publicApiLimiter, require("./routes/publicRoutes"));
 
 // ── 7. Health check ───────────────────────────────────────────────────────────
 app.get("/", (req, res) => res.json({ message: "Gav Tithe API running ✅" }));

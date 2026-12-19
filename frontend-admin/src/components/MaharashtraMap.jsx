@@ -101,11 +101,11 @@ function labelIcon(text, radius) {
     });
 }
 
-function MapPlaceholder({ children, isError }) {
+function MapPlaceholder({ children, isError, height = "min(900px, 90vh)" }) {
     return (
         <div
             style={{
-                height: "min(900px, 90vh)",
+                height,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -120,7 +120,8 @@ function MapPlaceholder({ children, isError }) {
     );
 }
 
-export default function MaharashtraMap({ data = [], loading = false, error = false, selectedDistrict = "", onApplyFilter }) {
+export default function MaharashtraMap({ data = [], loading = false, error = false, selectedDistrict = "", onApplyFilter, embedded = false }) {
+    const mapHeight = embedded ? 620 : "min(900px, 90vh)";
     const [hoverGeo, setHoverGeo] = useState(null);
     const [panelGeo, setPanelGeo] = useState(null);
 
@@ -189,8 +190,8 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
         });
     };
 
-    if (loading) return <MapPlaceholder>Loading map…</MapPlaceholder>;
-    if (error) return <MapPlaceholder isError>Failed to load map data.</MapPlaceholder>;
+    if (loading) return <MapPlaceholder height={mapHeight}>Loading map…</MapPlaceholder>;
+    if (error) return <MapPlaceholder isError height={mapHeight}>Failed to load map data.</MapPlaceholder>;
 
     const panelStats = panelGeo ? statsByGeo.get(panelGeo) || null : null;
     const panelApiName = panelStats?.apiDistricts?.[0] || panelGeo;
@@ -215,7 +216,7 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
                     minZoom={6}
                     maxBounds={MH_BOUNDS}
                     maxBoundsViscosity={1.0}
-                    style={{ height: "min(900px, 90vh)", width: "100%", background: "#fff" }}
+                    style={{ height: mapHeight, width: "100%", background: "#fff" }}
                     scrollWheelZoom={false}
                 >
                     <FitBounds />

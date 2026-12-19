@@ -523,99 +523,125 @@ const addToBreakdown = (row, user) => {
     }
 };
 
+const buildEntrepreneurHeatmap = async () => {
+    const User = require("../models/User");
+    const Assessment = require("../models/Assessment");
+    const FormData = require("../models/FormData");
+
+    const users = await User.find({ role: "user" }).select("_id");
+    const userIds = users.map((u) => u._id);
+
+    const [forms, assessments] = await Promise.all([
+        FormData.find({ userId: { $in: userIds } }).select("userId section1.fullName section1.address createdAt submittedAt status").sort({ createdAt: -1 }),
+        Assessment.find({ userId: { $in: userIds } }).select("userId setId completed completedAt profile"),
+    ]);
+
+    const assessmentMap = {};
+    for (const a of assessments) {
+        assessmentMap[a.userId.toString()] = a;
+    }
+
+    // Deduplicate: keep latest form per user
+    const seen = new Set();
+    const enriched = [];
+    for (const f of forms) {
+        const uid = f.userId.toString();
+        if (seen.has(uid)) continue;
+        seen.add(uid);
+        const a = assessmentMap[uid];
+        const assessed = !!(a && a.completed && a.profile && a.profile.track);
+        const dist = (f.section1?.address?.dist || "").trim();
+        const taluka = (f.section1?.address?.taluka || "").trim();
+        const villageRaw = (f.section1?.address?.village || "").trim();
+        const village = villageRaw === "__other__" ? (f.section1?.address?.villageCustom || "Other") : villageRaw;
+
+        enriched.push({
+            _id: uid,
+            name: f.section1?.fullName || "",
+            district: dist,
+            taluka,
+            village,
+            assessed,
+            track: assessed ? a.profile.track : null,
+            trackName: assessed ? a.profile.trackName : null,
+            stage: assessed ? a.profile.stage : null,
+            style: assessed ? a.profile.style : null,
+            date: f.createdAt,
+            status: f.status || "draft",
+        });
+    }
+
+    const summary = {
+        total: enriched.length,
+        assessed: enriched.filter((u) => u.assessed).length,
+        notAssessed: enriched.filter((u) => !u.assessed).length,
+        t1: enriched.filter((u) => u.track === 1).length,
+        t2: enriched.filter((u) => u.track === 2).length,
+        t3: enriched.filter((u) => u.track === 3).length,
+        t4: enriched.filter((u) => u.track === 4).length,
+    };
+
+    // District-wise breakdown
+    const distMap = {};
+    for (const u of enriched) {
+        if (!u.district) continue;
+        if (!distMap[u.district]) distMap[u.district] = emptyBreakdown({ district: u.district });
+        addToBreakdown(distMap[u.district], u);
+    }
+    const byDistrict = Object.values(distMap).sort((a, b) => b.total - a.total);
+
+    // Taluka-wise breakdown
+    const talukaMap = {};
+    for (const u of enriched) {
+        if (!u.district || !u.taluka) continue;
+        const key = `${u.district}|${u.taluka}`;
+        if (!talukaMap[key]) talukaMap[key] = emptyBreakdown({ district: u.district, taluka: u.taluka });
+        addToBreakdown(talukaMap[key], u);
+    }
+    const byTaluka = Object.values(talukaMap).sort((a, b) => b.total - a.total);
+
+    // Village-wise breakdown
+    const villageMap = {};
+    for (const u of enriched) {
+        if (!u.district || !u.taluka || !u.village) continue;
+        const key = `${u.district}|${u.taluka}|${u.village}`;
+        if (!villageMap[key]) villageMap[key] = emptyBreakdown({ district: u.district, taluka: u.taluka, village: u.village });
+        addToBreakdown(villageMap[key], u);
+    }
+    const byVillage = Object.values(villageMap).sort((a, b) => b.total - a.total);
+
+    return { summary, byDistrict, byTaluka, byVillage, users: enriched };
+};
+
 const getEntrepreneurHeatmap = async (req, res) => {
     try {
-        const User = require("../models/User");
-        const Assessment = require("../models/Assessment");
-        const FormData = require("../models/FormData");
-
-        const users = await User.find({ role: "user" }).select("_id");
-        const userIds = users.map((u) => u._id);
-
-        const [forms, assessments] = await Promise.all([
-            FormData.find({ userId: { $in: userIds } }).select("userId section1.fullName section1.address createdAt submittedAt status").sort({ createdAt: -1 }),
-            Assessment.find({ userId: { $in: userIds } }).select("userId setId completed completedAt profile"),
-        ]);
-
-        const assessmentMap = {};
-        for (const a of assessments) {
-            assessmentMap[a.userId.toString()] = a;
-        }
-
-        // Deduplicate: keep latest form per user
-        const seen = new Set();
-        const enriched = [];
-        for (const f of forms) {
-            const uid = f.userId.toString();
-            if (seen.has(uid)) continue;
-            seen.add(uid);
-            const a = assessmentMap[uid];
-            const assessed = !!(a && a.completed && a.profile && a.profile.track);
-            const dist = (f.section1?.address?.dist || "").trim();
-            const taluka = (f.section1?.address?.taluka || "").trim();
-            const villageRaw = (f.section1?.address?.village || "").trim();
-            const village = villageRaw === "__other__" ? (f.section1?.address?.villageCustom || "Other") : villageRaw;
-
-            enriched.push({
-                _id: uid,
-                name: f.section1?.fullName || "",
-                district: dist,
-                taluka,
-                village,
-                assessed,
-                track: assessed ? a.profile.track : null,
-                trackName: assessed ? a.profile.trackName : null,
-                stage: assessed ? a.profile.stage : null,
-                style: assessed ? a.profile.style : null,
-                date: f.createdAt,
-                status: f.status || "draft",
-            });
-        }
-
-        const summary = {
-            total: enriched.length,
-            assessed: enriched.filter((u) => u.assessed).length,
-            notAssessed: enriched.filter((u) => !u.assessed).length,
-            t1: enriched.filter((u) => u.track === 1).length,
-            t2: enriched.filter((u) => u.track === 2).length,
-            t3: enriched.filter((u) => u.track === 3).length,
-            t4: enriched.filter((u) => u.track === 4).length,
-        };
-
-        // District-wise breakdown
-        const distMap = {};
-        for (const u of enriched) {
-            if (!u.district) continue;
-            if (!distMap[u.district]) distMap[u.district] = emptyBreakdown({ district: u.district });
-            addToBreakdown(distMap[u.district], u);
-        }
-        const byDistrict = Object.values(distMap).sort((a, b) => b.total - a.total);
-
-        // Taluka-wise breakdown
-        const talukaMap = {};
-        for (const u of enriched) {
-            if (!u.district || !u.taluka) continue;
-            const key = `${u.district}|${u.taluka}`;
-            if (!talukaMap[key]) talukaMap[key] = emptyBreakdown({ district: u.district, taluka: u.taluka });
-            addToBreakdown(talukaMap[key], u);
-        }
-        const byTaluka = Object.values(talukaMap).sort((a, b) => b.total - a.total);
-
-        // Village-wise breakdown
-        const villageMap = {};
-        for (const u of enriched) {
-            if (!u.district || !u.taluka || !u.village) continue;
-            const key = `${u.district}|${u.taluka}|${u.village}`;
-            if (!villageMap[key]) villageMap[key] = emptyBreakdown({ district: u.district, taluka: u.taluka, village: u.village });
-            addToBreakdown(villageMap[key], u);
-        }
-        const byVillage = Object.values(villageMap).sort((a, b) => b.total - a.total);
-
-        res.json({ success: true, summary, byDistrict, byTaluka, byVillage, users: enriched });
+        const data = await buildEntrepreneurHeatmap();
+        res.json({ success: true, ...data });
     } catch (err) {
         console.error("Get entrepreneur heatmap error:", err.message);
         res.status(500).json({ message: "Internal server error" });
     }
 };
 
-module.exports = { getAllUsers, getUserDetail, updateUserStatus, getDocument, exportExcel, getEditRequests, updateEditRequest, updateEditAllowed, deleteUser, getReports, getVillageDetail, getEntrepreneurHeatmap };
+// Public embed: sirf aggregated counts (koi users/name/contact nahi), 60s cache
+let publicHeatmapCache = { data: null, expiresAt: 0 };
+const PUBLIC_HEATMAP_TTL_MS = 60 * 1000;
+
+const getPublicEntrepreneurHeatmap = async (req, res) => {
+    try {
+        const now = Date.now();
+        if (!publicHeatmapCache.data || publicHeatmapCache.expiresAt <= now) {
+            const { summary, byDistrict, byTaluka, byVillage } = await buildEntrepreneurHeatmap();
+            publicHeatmapCache = {
+                data: { summary, byDistrict, byTaluka, byVillage },
+                expiresAt: now + PUBLIC_HEATMAP_TTL_MS,
+            };
+        }
+        res.json({ success: true, ...publicHeatmapCache.data });
+    } catch (err) {
+        console.error("Get public entrepreneur heatmap error:", err.message);
+        res.status(500).json({ message: "Internal server error" });
+    }
+};
+
+module.exports = { getAllUsers, getUserDetail, updateUserStatus, getDocument, exportExcel, getEditRequests, updateEditRequest, updateEditAllowed, deleteUser, getReports, getVillageDetail, getEntrepreneurHeatmap, getPublicEntrepreneurHeatmap };
