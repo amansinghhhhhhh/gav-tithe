@@ -1,15 +1,16 @@
-// ── Maharashtra map tuning — SAB kuch ek jagah (requirement: configurable thresholds) ──
-
-// Activity % = (high + medium) / total * 100 → status tier
-export const THRESHOLDS = { high: 70, medium: 30 };
+// ── Maharashtra map tuning — SAB kuch ek jagah ──
 
 export const STATUS_COLORS = {
-    high: "#F97316", // High activity — orange
-    medium: "#16a34a", // Medium activity — green
-    low: "#3b82f6", // Low activity — blue
+    high: "#F97316", // High registrations — orange
+    medium: "#16a34a", // Medium registrations — green
+    low: "#3b82f6", // Low registrations — blue
 };
 
-export const STATUS_LABELS = { high: "Run/Scale led", medium: "Start led", low: "Spark led" };
+export const STATUS_LABELS = {
+    high: "High registrations",
+    medium: "Medium registrations",
+    low: "Low registrations",
+};
 
 export const MAP_STYLE = {
     districtFill: "#ffffff",
@@ -35,15 +36,24 @@ export function activityPct(d) {
     return ((d.high + d.medium) / d.total) * 100;
 }
 
-export function statusTier(d) {
-    const pct = activityPct(d);
-    if (pct >= THRESHOLDS.high) return "high";
-    if (pct >= THRESHOLDS.medium) return "medium";
-    return "low";
+// Rank-based thirds: highest registrations → high, middle → medium, lowest → low.
+// Ties get the same tier. Returns Map<geoDistrict, tier>.
+export function assignTiers(statsByGeo) {
+    const entries = [...statsByGeo.entries()].filter(([, s]) => s.total > 0);
+    const totals = entries.map(([, s]) => s.total).sort((a, b) => b - a);
+    const n = totals.length;
+    const tiers = new Map();
+    if (!n) return tiers;
+    const highCut = totals[Math.ceil(n / 3) - 1];
+    const medCut = totals[Math.ceil((2 * n) / 3) - 1];
+    for (const [geo, s] of entries) {
+        tiers.set(geo, s.total >= highCut ? "high" : s.total >= medCut ? "medium" : "low");
+    }
+    return tiers;
 }
 
 // Circle marker radius (px) — sqrt scale: count badhne pe size dheere-dheere badhe
 export function markerRadius(total, maxTotal) {
-    if (!total) return 6;
-    return 8 + Math.sqrt(total / (maxTotal || 1)) * 18;
+    if (!total) return 4;
+    return 5 + Math.sqrt(total / (maxTotal || 1)) * 10;
 }

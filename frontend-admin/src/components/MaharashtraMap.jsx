@@ -1,18 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
-import { MapContainer, GeoJSON, CircleMarker, Tooltip, Pane, useMap } from "react-leaflet";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { MapContainer, GeoJSON, CircleMarker, Marker, Tooltip, Pane, useMap } from "react-leaflet";
+import { divIcon } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import geoData from "../assets/maharashtraDistricts.js";
 import C from "../constants/colors";
 import { override } from "../constants/placeRename";
-import { X, ArrowRight, Circle } from "lucide-react";
+import { X, ArrowRight } from "lucide-react";
 import {
     STATUS_COLORS,
     STATUS_LABELS,
     MAP_STYLE,
-    THRESHOLDS,
     toGeoDistrict,
     activityPct,
-    statusTier,
+    assignTiers,
     markerRadius,
 } from "../constants/mapConfig";
 
@@ -66,7 +66,7 @@ function FitBounds() {
     return null;
 }
 
-function tooltipHtml(displayName, stats) {
+function tooltipHtml(displayName, stats, tier) {
     if (!stats) {
         return (
             `<div style="font-family:Segoe UI,sans-serif;min-width:130px">` +
@@ -74,18 +74,31 @@ function tooltipHtml(displayName, stats) {
             `<div style="font-size:12px;color:#94a3b8">No applications yet</div></div>`
         );
     }
-    const tier = statusTier(stats);
     const pct = activityPct(stats);
+    const tierKey = tier || "low";
     return (
         `<div style="font-family:Segoe UI,sans-serif;min-width:150px">` +
         `<div style="font-weight:700;font-size:13px;margin-bottom:4px">${displayName}</div>` +
         `<div style="font-size:12px">Applications: <b>${stats.total}</b></div>` +
         `<div style="font-size:12px">Assessed: <b>${stats.assessed || 0}</b></div>` +
         `<div style="font-size:12px">Run/Scale: <b>${stats.high}</b></div>` +
-        `<div style="font-size:12px;margin-top:2px">Activity: <b>${pct.toFixed(0)}%</b> · ` +
-        `<span style="color:${STATUS_COLORS[tier]};font-weight:700">${STATUS_LABELS[tier]}</span></div>` +
+        `<div style="font-size:12px;margin-top:2px">Activity: <b>${pct.toFixed(0)}%</b></div>` +
+        `<div style="font-size:12px">Tier: ` +
+        `<span style="color:${STATUS_COLORS[tierKey]};font-weight:700">${STATUS_LABELS[tierKey]}</span></div>` +
         `</div>`
     );
+}
+
+const escapeHtml = (s) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function labelIcon(text, radius) {
+    return divIcon({
+        className: "district-label-anchor",
+        html: `<span style="top:${radius + 4}px">${escapeHtml(text)}</span>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+    });
 }
 
 function MapPlaceholder({ children, isError }) {
@@ -111,7 +124,7 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
     const [hoverGeo, setHoverGeo] = useState(null);
     const [panelGeo, setPanelGeo] = useState(null);
 
-    const { statsByGeo, unmapped, sig, maxTotal } = useMemo(() => {
+    const { statsByGeo, tierByGeo, unmapped, sig, maxTotal } = useMemo(() => {
         const map = new Map();
         const unmapped = [];
         for (const d of data) {
@@ -133,7 +146,7 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
             if (v.total > max) max = v.total;
         });
         const sig = data.map((d) => `${d.district}:${d.total}:${d.high}:${d.medium}:${d.low}`).join("|");
-        return { statsByGeo: map, unmapped, sig, maxTotal: max };
+        return { statsByGeo: map, tierByGeo: assignTiers(map), unmapped, sig, maxTotal: max };
     }, [data]);
 
     const features = useMemo(
@@ -167,7 +180,8 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
         const stats = feature.properties.stats;
         const apiName = stats?.apiDistricts?.[0] || name;
         const displayName = override("district", "en", apiName) || apiName;
-        layer.bindTooltip(tooltipHtml(displayName, stats), { sticky: true, direction: "top", opacity: 0.95 });
+        const tier = tierByGeo.get(name);
+        layer.bindTooltip(tooltipHtml(displayName, stats, tier), { sticky: true, direction: "top", opacity: 0.95 });
         layer.on({
             mouseover: () => setHoverGeo(name),
             mouseout: () => setHoverGeo(null),
@@ -181,7 +195,7 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
     const panelStats = panelGeo ? statsByGeo.get(panelGeo) || null : null;
     const panelApiName = panelStats?.apiDistricts?.[0] || panelGeo;
     const panelName = panelApiName ? (override("district", "en", panelApiName) || panelApiName) : "";
-    const panelTier = panelStats ? statusTier(panelStats) : null;
+    const panelTier = panelGeo ? tierByGeo.get(panelGeo) || null : null;
     const panelPct = panelStats ? activityPct(panelStats) : 0;
 
     return (
@@ -213,30 +227,38 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
                     />
                     <Pane name="countMarkers" style={{ zIndex: 620 }}>
                         {[...statsByGeo.entries()].map(([g, s]) => {
-                            const tier = statusTier(s);
+                            const tier = tierByGeo.get(g) || "low";
                             const apiName = s.apiDistricts[0];
                             const displayName = override("district", "en", apiName) || apiName;
+                            const radius = markerRadius(s.total, maxTotal);
                             return (
-                                <CircleMarker
-                                    key={g}
-                                    center={CENTROIDS[g]}
-                                    radius={markerRadius(s.total, maxTotal)}
-                                    pathOptions={{
-                                        color: MAP_STYLE.markerStroke,
-                                        weight: 2,
-                                        fillColor: STATUS_COLORS[tier],
-                                        fillOpacity: 0.9,
-                                    }}
-                                    eventHandlers={{
-                                        mouseover: () => setHoverGeo(g),
-                                        mouseout: () => setHoverGeo(null),
-                                        click: () => setPanelGeo((prev) => (prev === g ? null : g)),
-                                    }}
-                                >
-                                    <Tooltip direction="top" offset={[0, -10]} opacity={0.95}>
-                                        <div dangerouslySetInnerHTML={{ __html: tooltipHtml(displayName, s) }} />
-                                    </Tooltip>
-                                </CircleMarker>
+                                <Fragment key={g}>
+                                    <CircleMarker
+                                        center={CENTROIDS[g]}
+                                        radius={radius}
+                                        pathOptions={{
+                                            color: MAP_STYLE.markerStroke,
+                                            weight: 2,
+                                            fillColor: STATUS_COLORS[tier],
+                                            fillOpacity: 0.9,
+                                        }}
+                                        eventHandlers={{
+                                            mouseover: () => setHoverGeo(g),
+                                            mouseout: () => setHoverGeo(null),
+                                            click: () => setPanelGeo((prev) => (prev === g ? null : g)),
+                                        }}
+                                    >
+                                        <Tooltip direction="top" offset={[0, -10]} opacity={0.95}>
+                                            <div dangerouslySetInnerHTML={{ __html: tooltipHtml(displayName, s, tier) }} />
+                                        </Tooltip>
+                                    </CircleMarker>
+                                    <Marker
+                                        position={CENTROIDS[g]}
+                                        icon={labelIcon(displayName, radius)}
+                                        interactive={false}
+                                        keyboard={false}
+                                    />
+                                </Fragment>
                             );
                         })}
                     </Pane>
@@ -258,20 +280,21 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
                         lineHeight: 1.7,
                     }}
                 >
-                    <div style={{ fontWeight: 700, color: C.navy, marginBottom: 2 }}>Track mix</div>
-                    <div>
-                        <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: STATUS_COLORS.high, marginRight: 6 }} />
-                        <span style={{ color: "#334155" }}>Run/Scale led (≥{THRESHOLDS.high}%)</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 14, whiteSpace: "nowrap" }}>
+                        <span style={{ fontWeight: 700, color: C.navy }}>Active Ideas</span>
+                        <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                            <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: STATUS_COLORS.high }} />
+                            <span style={{ color: "#334155" }}>High</span>
+                        </span>
+                        <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                            <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: STATUS_COLORS.medium }} />
+                            <span style={{ color: "#334155" }}>Medium</span>
+                        </span>
+                        <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                            <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: STATUS_COLORS.low }} />
+                            <span style={{ color: "#334155" }}>Low</span>
+                        </span>
                     </div>
-                    <div>
-                        <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: STATUS_COLORS.medium, marginRight: 6 }} />
-                        <span style={{ color: "#334155" }}>Start led ({THRESHOLDS.medium}–{THRESHOLDS.high - 1}%)</span>
-                    </div>
-                    <div>
-                        <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: "50%", background: STATUS_COLORS.low, marginRight: 6 }} />
-                        <span style={{ color: "#334155" }}>Spark led (&lt;{THRESHOLDS.medium}%)</span>
-                    </div>
-                    <div style={{ color: C.textopa, marginTop: 2, display: "flex", alignItems: "center", gap: 5 }}><Circle size={9} strokeWidth={2} /> Circle size = applications</div>
                 </div>
 
                 {/* ── Empty state ── */}
@@ -341,10 +364,11 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
                                     <span style={{ color: "#7c3aed" }}>Run: {panelStats.t3 || 0}</span>
                                     <span style={{ color: "#0f766e" }}>Scale: {panelStats.t4 || 0}</span>
                                 </div>
-                                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10 }}>
-                                    <span style={{ fontSize: 12, color: "#334155" }}>
-                                        Activity: <b>{panelPct.toFixed(0)}%</b>
-                                    </span>
+                                <div style={{ fontSize: 12, color: "#334155", marginTop: 10 }}>
+                                    Activity: <b style={{ color: C.navy }}>{panelPct.toFixed(0)}%</b>
+                                </div>
+                                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                                    <span style={{ fontSize: 12, color: "#334155" }}>Registration tier:</span>
                                     <span
                                         style={{
                                             background: panelTier === "high" ? "#fff7ed" : panelTier === "medium" ? "#dcfce7" : "#eff6ff",
