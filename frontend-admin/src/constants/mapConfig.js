@@ -25,6 +25,7 @@ export const MAP_STYLE = {
 // API district name → GeoJSON district name (jo geojson me alag naam se hai)
 export const DISTRICT_MAPPING = {
     "Mumbai City": "Mumbai",
+    SANGLI: "Sangli",
 };
 
 export function toGeoDistrict(name) {

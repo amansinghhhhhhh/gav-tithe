@@ -341,6 +341,8 @@ option {
 .district-label-anchor {
   background: transparent;
   border: none;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .district-label-anchor span {
@@ -351,10 +353,394 @@ option {
   font-size: 11px;
   font-weight: 700;
   color: #142952;
+  cursor: pointer;
   text-shadow:
     0 0 3px #fff,
     0 0 3px #fff,
     0 0 3px #fff,
     0 1px 2px rgba(255, 255, 255, 0.9);
+  pointer-events: auto;
+}
+/* -- Taluka drill-down modal -- */
+.taluka-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(15, 23, 42, 0.52);
+  box-sizing: border-box;
+}
+
+.taluka-modal {
+  width: min(980px, 100%);
+  height: min(660px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.3);
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.taluka-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
+.taluka-modal-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+}
+
+.taluka-map-wrap {
+  position: relative;
+  min-height: 0;
+  background: #f8fafc;
+  border-right: 1px solid #e5e7eb;
+}
+
+.taluka-map {
+  height: 100%;
+  width: 100%;
+}
+
+.taluka-map-state {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+
+.taluka-legend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  max-width: calc(100% - 20px);
+  padding: 6px 9px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  font-size: 10px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.taluka-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.taluka-legend-item i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.taluka-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+}
+
+.taluka-panel-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 12px 14px 8px;
+  flex-shrink: 0;
+}
+
+.taluka-metric {
+  padding: 7px 5px;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.taluka-metric-value {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.taluka-metric-label {
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taluka-summary-note {
+  padding: 0 14px 9px;
+  font-size: 10.5px;
+  color: #64748b;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
+.taluka-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 16px;
+  border-top: 1px solid #eef2f7;
+}
+
+.taluka-detail-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.taluka-village-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #142952;
+}
+
+.taluka-village-head > span:last-child {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.taluka-village-head b {
+  color: #142952;
+}
+
+.taluka-village-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.taluka-village-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 9px;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  border-radius: 7px;
+  font-size: 12px;
+  color: #334155;
+}
+
+.taluka-village-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.taluka-village-row b {
+  color: #142952;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.taluka-empty-note {
+  margin-top: 7px;
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.taluka-other-note {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.taluka-hint {
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #64748b;
+}
+
+.taluka-fallback {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #eef2f7;
+}
+
+.taluka-fallback-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #142952;
+}
+
+.taluka-fallback-title span {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.taluka-fallback-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.taluka-fallback-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  background: #fff;
+  border: 1px solid #dbe3ee;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+
+.taluka-fallback-chip b {
+  color: #142952;
+}
+
+.taluka-fallback-chip:hover {
+  border-color: #142952;
+}
+
+.taluka-fallback-chip.active {
+  background: #142952;
+  border-color: #142952;
+  color: #fff;
+}
+
+.taluka-fallback-chip.active b {
+  color: #fff;
+}
+
+.leaflet-container .taluka-label-anchor {
+  background: transparent;
+  border: none;
+}
+
+.taluka-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  white-space: nowrap;
   pointer-events: none;
+}
+
+.taluka-label span {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #142952;
+  text-shadow:
+    0 0 3px #fff,
+    0 0 3px #fff,
+    0 0 2px #fff;
+}
+
+.taluka-label b {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #fff;
+  background: rgba(20, 41, 82, 0.82);
+  border-radius: 8px;
+  padding: 0 5px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+@media (max-width: 760px) {
+  .taluka-modal-backdrop {
+    padding: 8px;
+  }
+
+  .taluka-modal {
+    height: 100%;
+    border-radius: 12px;
+  }
+
+  .taluka-modal-head {
+    padding: 9px 10px;
+  }
+
+  .taluka-modal-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(190px, 42%) minmax(0, 1fr);
+  }
+
+  .taluka-map-wrap {
+    border-right: none;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .taluka-panel-summary {
+    padding: 8px 10px 6px;
+  }
+
+  .taluka-summary-note {
+    padding: 0 10px 6px;
+  }
+
+  .taluka-panel-body {
+    padding: 9px 10px 12px;
+  }
+}
+
+.leaflet-container .leaflet-interactive:focus:not(:focus-visible) {
+  outline: none;
 }

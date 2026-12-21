@@ -5,16 +5,15 @@ import "leaflet/dist/leaflet.css";
 import geoData from "../assets/maharashtraDistricts.js";
 import C from "../constants/colors";
 import { override } from "../constants/placeRename";
-import { X, ArrowRight } from "lucide-react";
 import {
     STATUS_COLORS,
-    STATUS_LABELS,
     MAP_STYLE,
     toGeoDistrict,
-    activityPct,
     assignTiers,
     markerRadius,
 } from "../constants/mapConfig";
+import { escapeHtml, heatmapTooltipHtml } from "../utils/heatmapTooltip";
+import TalukaDrilldownModal from "./TalukaDrilldownModal";
 
 const FEATURES = geoData.features;
 const GEO_NAMES = new Set(FEATURES.map((f) => f.properties.district));
@@ -66,32 +65,6 @@ function FitBounds() {
     return null;
 }
 
-function tooltipHtml(displayName, stats, tier) {
-    if (!stats) {
-        return (
-            `<div style="font-family:Segoe UI,sans-serif;min-width:130px">` +
-            `<div style="font-weight:700;font-size:13px">${displayName}</div>` +
-            `<div style="font-size:12px;color:#94a3b8">No applications yet</div></div>`
-        );
-    }
-    const pct = activityPct(stats);
-    const tierKey = tier || "low";
-    return (
-        `<div style="font-family:Segoe UI,sans-serif;min-width:150px">` +
-        `<div style="font-weight:700;font-size:13px;margin-bottom:4px">${displayName}</div>` +
-        `<div style="font-size:12px">Applications: <b>${stats.total}</b></div>` +
-        `<div style="font-size:12px">Assessed: <b>${stats.assessed || 0}</b></div>` +
-        `<div style="font-size:12px">Run/Scale: <b>${stats.high}</b></div>` +
-        `<div style="font-size:12px;margin-top:2px">Activity: <b>${pct.toFixed(0)}%</b></div>` +
-        `<div style="font-size:12px">Tier: ` +
-        `<span style="color:${STATUS_COLORS[tierKey]};font-weight:700">${STATUS_LABELS[tierKey]}</span></div>` +
-        `</div>`
-    );
-}
-
-const escapeHtml = (s) =>
-    String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
 function labelIcon(text, radius) {
     return divIcon({
         className: "district-label-anchor",
@@ -120,25 +93,45 @@ function MapPlaceholder({ children, isError, height = "min(900px, 90vh)" }) {
     );
 }
 
-export default function MaharashtraMap({ data = [], loading = false, error = false, selectedDistrict = "", onApplyFilter, embedded = false, mapHeight }) {
+export default function MaharashtraMap({
+    data = [],
+    talukaData = [],
+    villageData = [],
+    loading = false,
+    error = false,
+    selectedDistrict = "",
+    onApplyFilter,
+    embedded = false,
+    mapHeight,
+}) {
     const resolvedHeight = mapHeight || (embedded ? 620 : "min(900px, 90vh)");
     const [hoverGeo, setHoverGeo] = useState(null);
-    const [panelGeo, setPanelGeo] = useState(null);
+    const [drillGeo, setDrillGeo] = useState(null);
 
     const { statsByGeo, tierByGeo, unmapped, sig, maxTotal } = useMemo(() => {
         const map = new Map();
         const unmapped = [];
+        const numericKeys = ["total", "assessed", "t1", "t2", "t3", "t4", "na", "high", "medium", "low"];
         for (const d of data) {
             const g = toGeoDistrict(d.district);
             if (!GEO_NAMES.has(g)) {
                 unmapped.push(d.district);
                 continue;
             }
-            const prev = map.get(g) || { total: 0, high: 0, medium: 0, low: 0, apiDistricts: [] };
-            prev.total += d.total;
-            prev.high += d.high;
-            prev.medium += d.medium;
-            prev.low += d.low;
+            const prev = map.get(g) || {
+                total: 0,
+                assessed: 0,
+                t1: 0,
+                t2: 0,
+                t3: 0,
+                t4: 0,
+                na: 0,
+                high: 0,
+                medium: 0,
+                low: 0,
+                apiDistricts: [],
+            };
+            for (const key of numericKeys) prev[key] += Number(d[key]) || 0;
             prev.apiDistricts.push(d.district);
             map.set(g, prev);
         }
@@ -182,22 +175,24 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
         const apiName = stats?.apiDistricts?.[0] || name;
         const displayName = override("district", "en", apiName) || apiName;
         const tier = tierByGeo.get(name);
-        layer.bindTooltip(tooltipHtml(displayName, stats, tier), { sticky: true, direction: "top", opacity: 0.95 });
+        layer.bindTooltip(heatmapTooltipHtml(displayName, stats, tier), { sticky: true, direction: "top", opacity: 0.95 });
         layer.on({
             mouseover: () => setHoverGeo(name),
             mouseout: () => setHoverGeo(null),
-            click: () => setPanelGeo((prev) => (prev === name ? null : name)),
+            click: (event) => {
+                event?.target?.closeTooltip?.();
+                setHoverGeo(null);
+                setDrillGeo(name);
+            },
         });
     };
 
     if (loading) return <MapPlaceholder height={resolvedHeight}>Loading map…</MapPlaceholder>;
     if (error) return <MapPlaceholder isError height={resolvedHeight}>Failed to load map data.</MapPlaceholder>;
 
-    const panelStats = panelGeo ? statsByGeo.get(panelGeo) || null : null;
-    const panelApiName = panelStats?.apiDistricts?.[0] || panelGeo;
-    const panelName = panelApiName ? (override("district", "en", panelApiName) || panelApiName) : "";
-    const panelTier = panelGeo ? tierByGeo.get(panelGeo) || null : null;
-    const panelPct = panelStats ? activityPct(panelStats) : 0;
+    const drillStats = drillGeo ? statsByGeo.get(drillGeo) || null : null;
+    const drillApiName = drillStats?.apiDistricts?.[0] || drillGeo;
+    const drillLabel = drillGeo ? override("district", "en", drillApiName) || drillApiName : "";
 
     return (
         <div>
@@ -246,19 +241,42 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
                                         eventHandlers={{
                                             mouseover: () => setHoverGeo(g),
                                             mouseout: () => setHoverGeo(null),
-                                            click: () => setPanelGeo((prev) => (prev === g ? null : g)),
+                                            click: (event) => {
+                                                event?.target?.closeTooltip?.();
+                                                setHoverGeo(null);
+                                                setDrillGeo(g);
+                                            },
                                         }}
                                     >
                                         <Tooltip direction="top" offset={[0, -10]} opacity={0.95}>
-                                            <div dangerouslySetInnerHTML={{ __html: tooltipHtml(displayName, s, tier) }} />
+                                            <div
+                                                dangerouslySetInnerHTML={{
+                                                    __html: heatmapTooltipHtml(displayName, s, tier),
+                                                }}
+                                            />
                                         </Tooltip>
                                     </CircleMarker>
                                     <Marker
                                         position={CENTROIDS[g]}
                                         icon={labelIcon(displayName, radius)}
-                                        interactive={false}
-                                        keyboard={false}
-                                    />
+                                        eventHandlers={{
+                                            mouseover: () => setHoverGeo(g),
+                                            mouseout: () => setHoverGeo(null),
+                                            click: (event) => {
+                                                event?.target?.closeTooltip?.();
+                                                setHoverGeo(null);
+                                                setDrillGeo(g);
+                                            },
+                                        }}
+                                    >
+                                        <Tooltip direction="top" offset={[0, -10]} opacity={0.95}>
+                                            <div
+                                                dangerouslySetInnerHTML={{
+                                                    __html: heatmapTooltipHtml(displayName, s, tier),
+                                                }}
+                                            />
+                                        </Tooltip>
+                                    </Marker>
                                 </Fragment>
                             );
                         })}
@@ -321,95 +339,17 @@ export default function MaharashtraMap({ data = [], loading = false, error = fal
                     </div>
                 )}
 
-                {/* ── Detail panel ── */}
-                {panelGeo && (
-                    <div
-                        className="modal-rise"
-                        style={{
-                            position: "absolute",
-                            top: 12,
-                            right: 12,
-                            zIndex: 1000,
-                            width: 260,
-                            maxWidth: "calc(100% - 24px)",
-                            background: "#fff",
-                            border: "1px solid #e5e7eb",
-                            borderRadius: 12,
-                            padding: 16,
-                            boxShadow: "0 8px 24px rgba(0,0,0,0.14)",
-                            textAlign: "left",
-                        }}
-                    >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                            <div style={{ fontWeight: 800, fontSize: 15, color: C.navy }}>{panelName}</div>
-                            <button
-                                onClick={() => setPanelGeo(null)}
-                                style={{ border: "none", background: "none", cursor: "pointer", color: C.textopa, lineHeight: 1, padding: 0, display: "flex" }}
-                                aria-label="Close"
-                            >
-                                <X size={16} />
-                            </button>
-                        </div>
-
-                        {panelStats ? (
-                            <>
-                                <div style={{ fontSize: 12, color: "#334155", marginTop: 10 }}>
-                                    Applications: <b style={{ color: C.navy }}>{panelStats.total}</b>
-                                </div>
-                                <div style={{ fontSize: 12, color: "#334155", marginTop: 4 }}>
-                                    Assessed: <b style={{ color: C.navy }}>{panelStats.assessed || 0}</b>
-                                </div>
-                                <div style={{ display: "flex", gap: 8, fontSize: 11, marginTop: 8, flexWrap: "wrap" }}>
-                                    <span style={{ color: "#3b82f6" }}>Spark: {panelStats.t1 || 0}</span>
-                                    <span style={{ color: "#F97316" }}>Start: {panelStats.t2 || 0}</span>
-                                    <span style={{ color: "#7c3aed" }}>Run: {panelStats.t3 || 0}</span>
-                                    <span style={{ color: "#0f766e" }}>Scale: {panelStats.t4 || 0}</span>
-                                </div>
-                                <div style={{ fontSize: 12, color: "#334155", marginTop: 10 }}>
-                                    Activity: <b style={{ color: C.navy }}>{panelPct.toFixed(0)}%</b>
-                                </div>
-                                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                                    <span style={{ fontSize: 12, color: "#334155" }}>Registration tier:</span>
-                                    <span
-                                        style={{
-                                            background: panelTier === "high" ? "#fff7ed" : panelTier === "medium" ? "#dcfce7" : "#eff6ff",
-                                            color: STATUS_COLORS[panelTier],
-                                            fontSize: 11,
-                                            fontWeight: 700,
-                                            padding: "2px 10px",
-                                            borderRadius: 20,
-                                        }}
-                                    >
-                                        {STATUS_LABELS[panelTier]}
-                                    </span>
-                                </div>
-                                {onApplyFilter && (
-                                    <button
-                                        onClick={() => onApplyFilter(panelStats.apiDistricts[0])}
-                                        style={{
-                                            marginTop: 12,
-                                            width: "100%",
-                                            padding: "8px 12px",
-                                            background: C.navy,
-                                            color: "#fff",
-                                            border: "none",
-                                            borderRadius: 8,
-                                            fontSize: 12,
-                                            fontWeight: 700,
-                                            cursor: "pointer",
-                                            display: "inline-flex",
-                                            alignItems: "center",
-                                            gap: 6,
-                                        }}
-                                    >
-                                        Apply Filter <ArrowRight size={13} />
-                                    </button>
-                                )}
-                            </>
-                        ) : (
-                            <div style={{ fontSize: 12, color: C.textopa, marginTop: 8 }}>No applications yet in this district.</div>
-                        )}
-                    </div>
+                {drillGeo && (
+                    <TalukaDrilldownModal
+                        key={drillGeo}
+                        district={drillGeo}
+                        districtLabel={drillLabel}
+                        districtStats={drillStats}
+                        talukaData={talukaData}
+                        villageData={villageData}
+                        onClose={() => setDrillGeo(null)}
+                        onApplyFilter={onApplyFilter}
+                    />
                 )}
             </div>
 

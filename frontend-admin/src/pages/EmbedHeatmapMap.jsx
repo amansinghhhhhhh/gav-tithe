@@ -54,5 +54,13 @@ export default function EmbedHeatmapMap() {
         );
     }
 
-    return <MaharashtraMap data={data.byDistrict} embedded mapHeight={HEIGHT} />;
+    return (
+        <MaharashtraMap
+            data={data.byDistrict}
+            talukaData={data.byTaluka || []}
+            villageData={data.byVillage || []}
+            embedded
+            mapHeight={HEIGHT}
+        />
+    );
 }

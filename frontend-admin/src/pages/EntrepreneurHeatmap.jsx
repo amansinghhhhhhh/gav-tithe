@@ -293,6 +293,8 @@ export default function EntrepreneurHeatmap({ embedded = false }) {
             {/* ── Map ── */}
             <MaharashtraMap
                 data={filteredByDistrict}
+                talukaData={data.byTaluka || []}
+                villageData={data.byVillage || []}
                 selectedDistrict={selDist}
                 embedded={embedded}
                 onApplyFilter={(dist) => {
